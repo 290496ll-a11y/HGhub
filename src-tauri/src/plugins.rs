@@ -99,10 +99,10 @@ pub async fn hpp_manage(
                 Some(provider) => manager.with_web_login(Arc::new(provider)),
                 None => manager,
             };
-            #[cfg(target_os = "android")]
+            #[cfg(any(target_os = "android", target_os = "ios"))]
             let manager = {
                 use tauri::Manager;
-                let provider = app.state::<crate::android_login::AndroidLogin>();
+                let provider = app.state::<crate::mobile_login::MobileLogin>();
                 if provider.supported().await? {
                     manager.with_web_login(Arc::new(provider.inner().clone()))
                 } else {

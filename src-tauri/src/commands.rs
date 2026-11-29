@@ -2,17 +2,17 @@ use serde_json::{json, Value};
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 pub struct OrientationPlugin(pub tauri::plugin::PluginHandle<tauri::Wry>);
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 #[tauri::command]
 pub async fn set_orientation(landscape: bool, plugin: tauri::State<'_, OrientationPlugin>) -> Result<(), String> {
     plugin.0.run_mobile_plugin_async::<()>("setOrientation", serde_json::json!({"landscape": landscape})).await
         .map_err(|error| error.to_string())
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 #[tauri::command]
 pub fn set_orientation(landscape: bool) -> Result<(), String> {
     let _ = landscape;

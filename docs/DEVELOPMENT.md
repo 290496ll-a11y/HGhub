@@ -37,6 +37,8 @@ pnpm app:build       # 桌面应用构建与打包
 
 Android 构建另需 JDK 17、Android SDK / NDK 和 libclang。设置 `JAVA_HOME`、`ANDROID_HOME`、`NDK_HOME`，并让 `LIBCLANG_PATH` 指向 libclang 动态库所在目录；插件引擎会使用 NDK 头文件生成 Android 绑定。首次运行 `pnpm tauri android init --ci`，随后可用 `pnpm tauri android build --debug --target x86_64 --apk --ci` 构建模拟器安装包（ARM64 设备将目标改为 `aarch64`）。
 
+iOS 构建另需 macOS 主机、Xcode 和 XcodeGen。`src-tauri/ios/` 是原生插件（屏幕方向、网页登录）的 Swift 包，`cargo build` 时由 `src-tauri/build.rs` 编成静态库并入 Rust，与官方 Tauri 插件的做法相同，因此 Xcode 工程里没有 Swift 源。从仓库根目录首次运行 `pnpm tauri ios init --ci`，生成的 `src-tauri/gen/apple/` 不入库。`bash scripts/build-ios-unsigned.sh <版本号>` 产出未签名 IPA，需自行签名安装；`bash scripts/build-ios-simulator.sh` 加 `bash scripts/ios-smoke.sh` 在模拟器里运行调试包的冒烟自检。
+
 - exFAT 等不支持符号链接的文件系统需保留 `.npmrc` 中的 `node-linker=hoisted`；部分原生构建步骤仍可能受文件系统限制。
 - 依赖安装脚本的允许列表见 `package.json` 与 `pnpm-workspace.yaml`。
 - 验证命令及当前支持范围见[实现进度](plugin-protocol/IMPLEMENTATION.md)。

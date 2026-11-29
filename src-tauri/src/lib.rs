@@ -9,18 +9,27 @@ mod window_state;
 #[cfg(target_os = "windows")]
 mod windows_login;
 #[cfg(target_os = "android")]
-mod android_login;
-#[cfg(target_os = "android")]
 mod android_documents;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+mod mobile_login;
+#[cfg(all(target_os = "ios", debug_assertions))]
+mod ios_selftest;
+#[cfg(target_os = "ios")]
+tauri::ios_plugin_binding!(init_plugin_hghub_web_login);
+#[cfg(target_os = "ios")]
+tauri::ios_plugin_binding!(init_plugin_hghub_orientation);
 use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     let builder = builder.plugin(tauri::plugin::Builder::<tauri::Wry, ()>::new("web-login")
         .setup(|app, api| {
+            #[cfg(target_os = "android")]
             let handle = api.register_android_plugin("com.hghub.player", "LoginWebViewPlugin")?;
-            app.manage(android_login::AndroidLogin(handle));
+            #[cfg(target_os = "ios")]
+            let handle = api.register_ios_plugin(init_plugin_hghub_web_login)?;
+            app.manage(mobile_login::MobileLogin(handle));
             Ok(())
         }).build());
     #[cfg(target_os = "android")]
@@ -41,7 +50,12 @@ pub fn run() {
                         let handle = api.register_android_plugin("com.hghub.player", "OrientationPlugin")?;
                         app.manage(commands::OrientationPlugin(handle));
                     }
-                    #[cfg(not(target_os = "android"))]
+                    #[cfg(target_os = "ios")]
+                    {
+                        let handle = api.register_ios_plugin(init_plugin_hghub_orientation)?;
+                        app.manage(commands::OrientationPlugin(handle));
+                    }
+                    #[cfg(not(any(target_os = "android", target_os = "ios")))]
                     let _ = (app, api);
                     Ok(())
                 })
@@ -64,6 +78,8 @@ pub fn run() {
             macos_titlebar::create_main_window(app)?;
             #[cfg(desktop)]
             window_state::restore(app)?;
+            #[cfg(all(target_os = "ios", debug_assertions))]
+            ios_selftest::maybe_start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {

@@ -1,3 +1,4 @@
+//! Bridge to the Android (Kotlin) or iOS (Swift) web-login plugin.
 use futures_util::future::BoxFuture;
 use hghub_hpp::{
     web_login::{LoginCompletion, LoginRequest, WebLoginProvider},
@@ -9,7 +10,7 @@ use tauri::plugin::{mobile::PluginInvokeError, PluginHandle};
 use tokio_util::sync::CancellationToken;
 
 #[derive(Clone)]
-pub struct AndroidLogin(pub PluginHandle<tauri::Wry>);
+pub struct MobileLogin(pub PluginHandle<tauri::Wry>);
 
 fn bridge_error(e: PluginInvokeError) -> PluginError {
     if let PluginInvokeError::InvokeRejected(reply) = &e {
@@ -22,9 +23,9 @@ fn bridge_error(e: PluginInvokeError) -> PluginError {
             _ => (),
         }
     }
-    PluginError::internal(format!("安卓网页登录出错：{e}"))
+    PluginError::internal(format!("网页登录出错：{e}"))
 }
-impl AndroidLogin {
+impl MobileLogin {
     pub async fn supported(&self) -> Result<bool> {
         self.0
             .run_mobile_plugin_async("supported", ())
@@ -32,7 +33,7 @@ impl AndroidLogin {
             .map_err(bridge_error)
     }
 }
-impl WebLoginProvider for AndroidLogin {
+impl WebLoginProvider for MobileLogin {
     fn open(
         &self,
         _: String,

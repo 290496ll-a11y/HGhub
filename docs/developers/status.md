@@ -1,6 +1,6 @@
 # 当前支持状态
 
-本页记录 `main` 分支对 HPP `1.0.0-dev` 的支持情况。2026-11-18 已更新 Windows 与 Android 的网页登录验收结果。
+本页记录 `main` 分支对 HPP `1.0.0-dev` 的支持情况。2026-11-18 已更新 Windows 与 Android 的网页登录验收结果，2026-11-29 补充 iOS 的接入与验证边界。
 
 | 范围 | 当前状态 | 验证边界 |
 | --- | --- | --- |
@@ -22,10 +22,10 @@
 | 日志与卸载 | 核心已实现 | 所有日志入口共用速率/字节/环形上限，读取时显示丢弃数量；健康上下文同步 dispose 最多 1 秒，抛错/超时不阻止停用，真实宿主专项通过 |
 | 自检/日志导出/占用与清理 | 尚缺 | 日志读取可用，文件导出待接入 |
 | Android 相对列表 | 已接入目录授权，设备待验收 | 系统目录选择后按名称解析子路径；路径单测及 Rust 选装、身份、取消回归；单文件授权不扩大到兄弟文件 |
-| WebView 登录 | Windows、受支持的 Android 已接入 | 用户已在两端验证真实站点登录。Windows 可在登录后点窗口顶部的“关闭”返回插件，Android 模拟器保留数据重装后仍可显示账号昵称。两端另有原生同源隔离测试，认证表单、取消和预算暂停有离线回归覆盖 |
+| WebView 登录 | Windows、受支持的 Android、iOS 已接入 | 用户已在 Windows 与 Android 验证真实站点登录。Windows 可在登录后点窗口顶部的“关闭”返回插件，Android 模拟器保留数据重装后仍可显示账号昵称。Windows 与 Android 另有原生同源隔离测试，认证表单、取消和预算暂停有离线回归覆盖。iOS 由 CI 模拟器自检验证窗口弹出、取消和 Cookie 条件满足后的会话提交，真实站点尚未在 iPhone 上验收 |
 | DASH/ASS | 可选未支持 | 不声明这些特性 |
-| 跨端/后台 | 未完成 | Windows 浏览器、Android 导入及单部真实 MP4 播放有证据 |
+| 跨端/后台 | 未完成 | Windows 浏览器、Android 导入及单部真实 MP4 播放有证据；iOS 有模拟器自检（启动、横屏锁定、网页登录），真机安装与播放未验收 |
 
-Windows 与 Android 的原生测试均覆盖同源 Cookie 和 localStorage。API 35 / WebView 110 在独立登录进程内使用新数据目录，通过主视图与连续两次登录的隔离测试。客户端按原生能力声明 `webview`。当前适配器要求 Windows WebView2 88 及以上，或 Android 28 及以上并支持 `GET_COOKIE_INFO`。
+Windows 与 Android 的原生测试均覆盖同源 Cookie 和 localStorage。API 35 / WebView 110 在独立登录进程内使用新数据目录，通过主视图与连续两次登录的隔离测试。客户端按原生能力声明 `webview`。当前适配器要求 Windows WebView2 88 及以上，或 Android 28 及以上并支持 `GET_COOKIE_INFO`；iOS 15 及以上使用不落盘的独立数据存储，始终声明 `webview`。
 
 细节见[实现说明](../plugin-protocol/IMPLEMENTATION.md)。

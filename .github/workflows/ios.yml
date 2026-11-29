@@ -1,0 +1,128 @@
+name: iOS
+
+# 推送与手动触发时构建未签名 IPA，并在模拟器里跑一次冒烟自检；正式发版仍由 release.yml 打 tag 触发。
+on:
+  push:
+    branches: ["main", "ios"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  APPLE_DEVELOPMENT_TEAM: "ABCDE12345"
+
+jobs:
+  # ================= TEMP-SWIFT-CHECK =================
+  swift:
+    name: iOS (Swift package)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 取出与 Cargo.lock 一致的 Tauri Swift 模块
+        run: |
+          version=$(grep -A1 '^name = "tauri"$' src-tauri/Cargo.lock | grep version | cut -d'"' -f2)
+          mkdir -p /tmp/hghub-swift
+          curl -fsSL "https://static.crates.io/crates/tauri/tauri-$version.crate" | tar xz -C /tmp/hghub-swift
+          echo "HGHUB_TAURI_SWIFT_API=/tmp/hghub-swift/tauri-$version/mobile/ios-api" >> "$GITHUB_ENV"
+      - name: 构建模拟器目标的 Swift 包
+        run: |
+          triple=arm64-apple-ios15.0-simulator
+          sdk="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          swift build --package-path src-tauri/ios --sdk "$sdk" --arch arm64 \
+            -Xswiftc -sdk -Xswiftc "$sdk" \
+            -Xswiftc -target -Xswiftc "$triple" \
+            -Xcc --target="$triple" -Xcxx --target="$triple"
+
+  # ================= 真机安装包：未签名 IPA，交给 Sideloadly 等自行签名 =================
+  ipa:
+    name: iOS (unsigned IPA)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ios-device
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: 初始化 iOS Xcode 工程
+        run: pnpm tauri ios init --ci
+
+      - name: 构建并打包 IPA
+        run: bash scripts/build-ios-unsigned.sh "$(node -p "require('./package.json').version")"
+
+      - name: 校验包内 Info.plist
+        run: |
+          APP=build_output/Build/Products/release-iphoneos/HGhub.app
+          /usr/libexec/PlistBuddy -c 'Print :NSAppTransportSecurity' -c 'Print :MinimumOSVersion' "$APP/Info.plist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HGhub-ios-unsigned-ipa
+          path: artifacts/*
+          if-no-files-found: error
+
+  # ================= 模拟器冒烟：启动、横屏锁定、网页登录 =================
+  smoke:
+    name: iOS (simulator smoke)
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ios-simulator
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: 初始化 iOS Xcode 工程
+        run: pnpm tauri ios init --ci
+
+      - name: 构建模拟器调试包
+        run: bash scripts/build-ios-simulator.sh
+
+      - name: 启动并自检
+        run: bash scripts/ios-smoke.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HGhub-ios-smoke
+          path: artifacts/smoke/*
+          if-no-files-found: warn
